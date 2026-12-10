@@ -313,10 +313,19 @@ def check_google():
     status, body = http(
         "POST",
         f"{GOOGLE_ADS}/v{version}/customers/{customer}/googleAds:search",
-        json_body={"query": "SELECT customer.id FROM customer LIMIT 1"},
+        json_body={"query": "SELECT customer.id, customer.manager FROM customer LIMIT 1"},
         headers=headers,
     )
-    if status == 200:
+    rows = body.get("results", []) if status == 200 and isinstance(body, dict) else []
+    if rows and rows[0].get("customer", {}).get("manager"):
+        report(
+            p,
+            "GOOGLE_ADS_CUSTOMER_ID",
+            "aviso",
+            "é o ID de uma conta de administrador (MCC), que não tem anúncios próprios; "
+            "o ideal é pôr esse ID em GOOGLE_ADS_LOGIN_CUSTOMER_ID e o da conta de anúncios aqui",
+        )
+    elif status == 200:
         report(p, "GOOGLE_ADS_CUSTOMER_ID", "ok", "leitura de dados da conta funcionando")
     else:
         report(p, "GOOGLE_ADS_CUSTOMER_ID", "erro", google_ads_error(status, body))

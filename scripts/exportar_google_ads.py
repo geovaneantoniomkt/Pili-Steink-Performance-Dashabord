@@ -104,6 +104,37 @@ def top_por_mes(linhas, chave, n):
     return saida
 
 
+def resolver_conta(versao, cliente, headers):
+    """Se o ID for de uma conta de administrador (MCC), acha a conta de anúncios
+    pelo nome (RELATORIO_CONTA) e passa a consultar por meio da MCC."""
+    try:
+        info = buscar(versao, cliente, headers, "SELECT customer.manager FROM customer LIMIT 1")
+    except RuntimeError as e:
+        falhar(f"não foi possível ler a conta: {e}")
+    if not info or not info[0].get("customer", {}).get("manager"):
+        return cliente
+    filtro = env("RELATORIO_CONTA").lower()
+    if not filtro:
+        falhar("GOOGLE_ADS_CUSTOMER_ID é uma conta de administrador (MCC): informe o nome da conta em RELATORIO_CONTA")
+    try:
+        filhas = buscar(
+            versao,
+            cliente,
+            headers,
+            "SELECT customer_client.id, customer_client.descriptive_name FROM customer_client "
+            "WHERE customer_client.manager = FALSE",
+        )
+    except RuntimeError as e:
+        falhar(f"não foi possível listar as contas da MCC: {e}")
+    achadas = [
+        c["customerClient"] for c in filhas if filtro in c.get("customerClient", {}).get("descriptiveName", "").lower()
+    ]
+    if len(achadas) != 1:
+        falhar(f"{len(achadas)} contas da MCC têm esse nome; é preciso exatamente 1")
+    headers.setdefault("login-customer-id", cliente)
+    return str(achadas[0]["id"])
+
+
 def coletar():
     inicio, fim = periodo()
     cliente = env("GOOGLE_ADS_CUSTOMER_ID").replace("-", "").replace(" ", "")
@@ -113,6 +144,7 @@ def coletar():
     versao, status, body = find_ads_api(headers)
     if versao is None or status != 200:
         falhar("a Google Ads API não respondeu")
+    cliente = resolver_conta(versao, cliente, headers)
 
     datas = f"segments.date BETWEEN '{inicio}' AND '{fim}'"
     consultas = {
@@ -155,6 +187,8 @@ def coletar():
         "gerado_em": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "api_versao": versao,
         "periodo": {"inicio": inicio, "fim": fim},
+        "conta_id": cliente,
+        "via_mcc": "login-customer-id" in headers,
         "consultas": {},
         "linhas_totais": {},
         "erros": {},
