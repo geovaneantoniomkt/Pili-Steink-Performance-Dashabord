@@ -1,0 +1,42 @@
+name: Exportar Google Ads
+
+# Busca os dados do Google Ads para os relatórios e os publica CRIPTOGRAFADOS
+# nas anotações da execução (o repositório é público). Só quem tem a chave
+# privada correspondente a .github/relatorio_chave_publica.pem consegue ler.
+
+on:
+  push:
+    paths:
+      - ".github/workflows/exportar-google-ads.yml"
+      - ".github/relatorio_chave_publica.pem"
+      - "scripts/exportar_google_ads.py"
+  workflow_dispatch:
+    inputs:
+      inicio:
+        description: "Primeiro dia (AAAA-MM-DD). Vazio = dois últimos meses completos"
+        required: false
+      fim:
+        description: "Último dia (AAAA-MM-DD)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  exportar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Exportar e criptografar
+        env:
+          GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
+          GOOGLE_ADS_CLIENT_SECRET: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
+          GOOGLE_ADS_DEVELOPER_TOKEN: ${{ secrets.GOOGLE_ADS_DEVELOPER_TOKEN }}
+          GOOGLE_ADS_REFRESH_TOKEN: ${{ secrets.GOOGLE_ADS_REFRESH_TOKEN }}
+          GOOGLE_ADS_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_CUSTOMER_ID || vars.GOOGLE_ADS_CUSTOMER_ID }}
+          GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_LOGIN_CUSTOMER_ID || vars.GOOGLE_ADS_LOGIN_CUSTOMER_ID }}
+          PERIODO_INICIO: ${{ inputs.inicio }}
+          PERIODO_FIM: ${{ inputs.fim }}
+        run: python3 scripts/exportar_google_ads.py
