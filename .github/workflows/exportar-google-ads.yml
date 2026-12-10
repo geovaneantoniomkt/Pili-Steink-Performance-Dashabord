@@ -19,9 +19,9 @@ on:
         description: "Último dia (AAAA-MM-DD)"
         required: false
       conta:
-        description: "Parte do nome da conta, quando o ID configurado é de uma MCC"
+        description: "Nome ou ID da conta, quando o ID configurado é de uma MCC"
         required: false
-        default: "Pili"
+        default: "Pili Industrial"
 
 permissions:
   contents: read
@@ -43,5 +43,5 @@ jobs:
           GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_LOGIN_CUSTOMER_ID || vars.GOOGLE_ADS_LOGIN_CUSTOMER_ID }}
           PERIODO_INICIO: ${{ inputs.inicio }}
           PERIODO_FIM: ${{ inputs.fim }}
-          RELATORIO_CONTA: ${{ inputs.conta || 'Pili' }}
+          RELATORIO_CONTA: ${{ inputs.conta || 'Pili Industrial' }}
         run: python3 scripts/exportar_google_ads.py

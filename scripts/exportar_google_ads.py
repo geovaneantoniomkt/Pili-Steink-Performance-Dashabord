@@ -106,7 +106,7 @@ def top_por_mes(linhas, chave, n):
 
 def resolver_conta(versao, cliente, headers):
     """Se o ID for de uma conta de administrador (MCC), acha a conta de anúncios
-    pelo nome (RELATORIO_CONTA) e passa a consultar por meio da MCC."""
+    pelo nome (RELATORIO_CONTA: nome ou ID) e passa a consultar por meio da MCC."""
     try:
         info = buscar(versao, cliente, headers, "SELECT customer.manager FROM customer LIMIT 1")
     except RuntimeError as e:
@@ -121,16 +121,31 @@ def resolver_conta(versao, cliente, headers):
             versao,
             cliente,
             headers,
-            "SELECT customer_client.id, customer_client.descriptive_name FROM customer_client "
-            "WHERE customer_client.manager = FALSE",
+            "SELECT customer_client.id, customer_client.descriptive_name, customer_client.status "
+            "FROM customer_client WHERE customer_client.manager = FALSE",
         )
     except RuntimeError as e:
         falhar(f"não foi possível listar as contas da MCC: {e}")
-    achadas = [
-        c["customerClient"] for c in filhas if filtro in c.get("customerClient", {}).get("descriptiveName", "").lower()
-    ]
-    if len(achadas) != 1:
-        falhar(f"{len(achadas)} contas da MCC têm esse nome; é preciso exatamente 1")
+    filhas = [c.get("customerClient", {}) for c in filhas]
+    alvo = filtro.replace("-", "").replace(" ", "")
+    if alvo.isdigit():
+        # Pelo ID da conta (xxx-xxx-xxxx)
+        candidatas = [[c for c in filhas if str(c.get("id")) == alvo]]
+    else:
+        # Do mais preciso ao mais amplo: nome exato e ativa, nome exato,
+        # nome parcial e ativa, nome parcial.
+        nome = lambda c: c.get("descriptiveName", "").strip().lower()  # noqa: E731
+        ativa = lambda c: c.get("status") == "ENABLED"  # noqa: E731
+        candidatas = [
+            [c for c in filhas if nome(c) == filtro and ativa(c)],
+            [c for c in filhas if nome(c) == filtro],
+            [c for c in filhas if filtro in nome(c) and ativa(c)],
+            [c for c in filhas if filtro in nome(c)],
+        ]
+    achadas = next((grupo for grupo in candidatas if len(grupo) == 1), None)
+    if achadas is None:
+        contagem = max(len(g) for g in candidatas)
+        falhar(f"{contagem} contas da MCC correspondem a RELATORIO_CONTA; é preciso exatamente 1 (use o ID da conta)")
     headers.setdefault("login-customer-id", cliente)
     return str(achadas[0]["id"])
 
