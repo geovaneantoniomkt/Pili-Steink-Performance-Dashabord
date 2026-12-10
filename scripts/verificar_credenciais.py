@@ -195,6 +195,11 @@ GOOGLE_ADS_ERRORS = {
 def google_ads_error(status, body):
     codes = []
     if isinstance(body, dict) and isinstance(body.get("error"), dict):
+        reasons = {d.get("reason") for d in body["error"].get("details", []) if isinstance(d, dict)}
+        if "SERVICE_DISABLED" in reasons:
+            return "a Google Ads API não está ativada no projeto do Google Cloud (APIs e serviços → Biblioteca)"
+        if "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in reasons:
+            return "o refresh token foi gerado sem o escopo https://www.googleapis.com/auth/adwords"
         for detail in body["error"].get("details", []):
             for err in detail.get("errors", []):
                 codes.extend(str(v) for v in err.get("errorCode", {}).values())
