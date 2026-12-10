@@ -19,7 +19,8 @@ import urllib.parse
 import urllib.request
 
 TIMEOUT = 30
-GRAPH = "https://graph.facebook.com"
+# A Meta recusa chamadas de anúncios sem versão ou em versão antiga.
+GRAPH = "https://graph.facebook.com/" + (os.environ.get("META_API_VERSION") or "v26.0")
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_ADS = "https://googleads.googleapis.com"
 
